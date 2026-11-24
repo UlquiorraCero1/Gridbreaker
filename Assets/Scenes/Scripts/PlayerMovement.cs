@@ -26,7 +26,13 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
+        if (BattleManager.instance != null && (Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.Tab)))
+        {
+            BattleManager.instance.ToggleInventory();
+        }
+
         if (combatUI != null && combatUI.activeSelf) return;
+        if (BattleManager.instance != null && BattleManager.instance.IsInventoryOpen()) return;
         if (demoEndScreen != null && demoEndScreen.gameObject.activeSelf) return;
 
         movement.x = Input.GetAxisRaw("Horizontal");
@@ -37,6 +43,11 @@ public class PlayerMovement : MonoBehaviour
             if (nearbyInteractable.CompareTag("Key"))
             {
                 hasKey = true;
+                if (BattleManager.instance != null)
+                {
+                    BattleManager.instance.hasKeyInInventory = true;
+                    BattleManager.instance.ShowMessage("Key Found!");
+                }
                 Destroy(nearbyInteractable);
                 nearbyInteractable = null;
             }
@@ -44,13 +55,33 @@ public class PlayerMovement : MonoBehaviour
             {
                 if (hasKey)
                 {
+                    if (BattleManager.instance != null) BattleManager.instance.hasKeyInInventory = false;
                     Destroy(nearbyInteractable);
                     nearbyInteractable = null;
-                    StartCoroutine(FadeToBlack());
+                }
+                else
+                {
+                    if (BattleManager.instance != null)
+                    {
+                        BattleManager.instance.ShowMessage("Locked! Maybe there's a key laying around here somewhere...");
+                    }
                 }
             }
             else if (nearbyInteractable.CompareTag("Weapon"))
             {
+                if (BattleManager.instance != null)
+                {
+                    if (nearbyInteractable.name.ToLower().Contains("sword"))
+                    {
+                        BattleManager.instance.UnlockWeapon(2);
+                        BattleManager.instance.ShowMessage("Sword Acquired!");
+                    }
+                    else
+                    {
+                        BattleManager.instance.UnlockWeapon(1);
+                        BattleManager.instance.ShowMessage("Weak Stick Acquired!");
+                    }
+                }
                 Destroy(nearbyInteractable);
                 nearbyInteractable = null;
             }
@@ -60,28 +91,19 @@ public class PlayerMovement : MonoBehaviour
     void FixedUpdate()
     {
         if (combatUI != null && combatUI.activeSelf) return;
+        if (BattleManager.instance != null && BattleManager.instance.IsInventoryOpen()) return;
         if (demoEndScreen != null && demoEndScreen.gameObject.activeSelf) return;
         
         rb.MovePosition(rb.position + movement.normalized * moveSpeed * Time.fixedDeltaTime);
     }
 
-    IEnumerator FadeToBlack()
-    {
-        if (demoEndScreen != null)
-        {
-            demoEndScreen.gameObject.SetActive(true);
-            while (demoEndScreen.alpha < 1f)
-            {
-                demoEndScreen.alpha += Time.deltaTime;
-                yield return null;
-            }
-        }
-    }
-
     void OnTriggerEnter2D(Collider2D other)
     {
         if (other.CompareTag("Key") || other.CompareTag("Weapon")) nearbyInteractable = other.gameObject;
-        else if (other.CompareTag("Enemy") && combatUI != null) combatUI.SetActive(true);
+        else if (other.CompareTag("Enemy") && BattleManager.instance != null)
+        {
+            BattleManager.instance.StartBattle(other.gameObject);
+        }
     }
 
     void OnTriggerStay2D(Collider2D other)
