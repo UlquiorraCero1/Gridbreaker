@@ -468,14 +468,29 @@ public class BattleManager : MonoBehaviour
             }
         }
 
+        //
         if (enemyDead)
         {
             GameObject defeatedEnemy = currentEnemy != null ? currentEnemy : slime;
-            if (defeatedEnemy != null) defeatedEnemy.GetComponent<Collider2D>().enabled = false;
+
+            if (defeatedEnemy != null)
+            {
+                Collider2D enemyCollider = defeatedEnemy.GetComponent<Collider2D>();
+                if (enemyCollider != null)
+                    enemyCollider.enabled = false;
+                Animator enemyAnimator = defeatedEnemy.GetComponentInChildren<Animator>();
+
+                if (enemyAnimator != null)
+                    enemyAnimator.SetTrigger("Die");
+            }
+
+            yield return new WaitForSeconds(1.5f);
+
+            if (defeatedEnemy != null)
+                Destroy(defeatedEnemy);
             StartLevelUp();
-            yield return new WaitForSeconds(2f);
-            if (defeatedEnemy != null) Destroy(defeatedEnemy);
         }
+        //
         else
         {
             EnemyAttack();
@@ -512,6 +527,7 @@ public class BattleManager : MonoBehaviour
         RefreshLevelUpSlots();
     }
 
+
     void OnPlayerBlockClicked(int index)
     {
         if (!isLevelingUp || !CanUpgradeBlock(index)) return;
@@ -527,6 +543,7 @@ public class BattleManager : MonoBehaviour
         else
         {
             isLevelingUp = false;
+
             for (int i = 0; i < playerBoard.childCount; i++)
             {
                 if (!unlockedBlocks[i])
@@ -534,9 +551,17 @@ public class BattleManager : MonoBehaviour
                     playerBoard.GetChild(i).GetComponent<Image>().color = Color.clear;
                 }
             }
+
             UpdatePlayerHudSize();
             combatUI.SetActive(false);
             isPlayerTurn = true;
+
+            PlayerMovement player = FindObjectOfType<PlayerMovement>();
+
+            if (player != null)
+            {
+                player.EndCombat();
+            }
         }
     }
 

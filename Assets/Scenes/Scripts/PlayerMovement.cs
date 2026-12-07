@@ -1,10 +1,19 @@
 using UnityEngine;
 using System.Collections;
+using TMPro;
 
 public class PlayerMovement : MonoBehaviour
 {
     public float moveSpeed = 5f;
     private Rigidbody2D rb;
+    //
+    private bool isInCombat = false;
+    private Animator animator;
+    private const string horizontal = "Horizontal";
+    private const string vertical = "Vertical";
+    private const string lastHorizontal = "LastHorizontal";
+    private const string lastVertical = "LastVertical";
+    //
     private Vector2 movement;
     
     public bool hasKey = false;
@@ -13,6 +22,15 @@ public class PlayerMovement : MonoBehaviour
     public GameObject combatUI;
     public CanvasGroup demoEndScreen;
 
+    //
+    private void Awake()
+    {
+        animator = GetComponent<Animator>();
+
+        animator.SetFloat(lastHorizontal, 0);
+        animator.SetFloat(lastVertical, -1);
+    }
+    //
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -31,12 +49,25 @@ public class PlayerMovement : MonoBehaviour
             BattleManager.instance.ToggleInventory();
         }
 
+        if (isInCombat) return;
         if (combatUI != null && combatUI.activeSelf) return;
         if (BattleManager.instance != null && BattleManager.instance.IsInventoryOpen()) return;
         if (demoEndScreen != null && demoEndScreen.gameObject.activeSelf) return;
 
         movement.x = Input.GetAxisRaw("Horizontal");
         movement.y = Input.GetAxisRaw("Vertical");
+
+        //
+        animator.SetFloat(horizontal, movement.x);
+        animator.SetFloat(vertical, movement.y);
+
+        if (movement != Vector2.zero)
+        {
+            animator.SetFloat(lastHorizontal, movement.x);
+            animator.SetFloat(lastVertical, movement.y);
+        }
+
+        //
 
         if (Input.GetKeyDown(KeyCode.Space) && nearbyInteractable != null)
         {
@@ -90,6 +121,7 @@ public class PlayerMovement : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (isInCombat) return;
         if (combatUI != null && combatUI.activeSelf) return;
         if (BattleManager.instance != null && BattleManager.instance.IsInventoryOpen()) return;
         if (demoEndScreen != null && demoEndScreen.gameObject.activeSelf) return;
@@ -97,14 +129,32 @@ public class PlayerMovement : MonoBehaviour
         rb.MovePosition(rb.position + movement.normalized * moveSpeed * Time.fixedDeltaTime);
     }
 
+    //
     void OnTriggerEnter2D(Collider2D other)
     {
-        if (other.CompareTag("Key") || other.CompareTag("Weapon")) nearbyInteractable = other.gameObject;
-        else if (other.CompareTag("Enemy") && BattleManager.instance != null)
+        if (other.CompareTag("Key") || other.CompareTag("Weapon"))
         {
+            nearbyInteractable = other.gameObject;
+        }
+        else if (other.CompareTag("Enemy") && BattleManager.instance != null && !isInCombat)
+        {
+            isInCombat = true;
+            movement = Vector2.zero;
+
+            rb.linearVelocity = Vector2.zero;
+            animator.SetFloat(horizontal, 0);
+            animator.SetFloat(vertical, 0);
+
             BattleManager.instance.StartBattle(other.gameObject);
         }
     }
+
+    public void EndCombat()
+    {
+        isInCombat = false;
+        movement = Vector2.zero;
+    }
+    //
 
     void OnTriggerStay2D(Collider2D other)
     {
@@ -116,6 +166,7 @@ public class PlayerMovement : MonoBehaviour
         if (nearbyInteractable == other.gameObject) nearbyInteractable = null;
     }
 
+   
     void OnCollisionEnter2D(Collision2D collision)
     {
         if (collision.gameObject.CompareTag("LockedDoor")) nearbyInteractable = collision.gameObject;
@@ -130,4 +181,6 @@ public class PlayerMovement : MonoBehaviour
     {
         if (nearbyInteractable == collision.gameObject) nearbyInteractable = null;
     }
+
+
 }
