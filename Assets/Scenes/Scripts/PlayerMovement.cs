@@ -71,7 +71,18 @@ public class PlayerMovement : MonoBehaviour
             {
                 if (BattleManager.instance != null)
                 {
-                    if (nearbyInteractable.name.ToLower().Contains("sword"))
+                    string itemName = nearbyInteractable.name.ToLower();
+                    if (itemName.Contains("bossbandage"))
+                    {
+                        BattleManager.instance.AddBandages(5);
+                        BattleManager.instance.ShowMessage("5 Bandages Acquired!");
+                    }
+                    else if (itemName.Contains("bandage"))
+                    {
+                        BattleManager.instance.AddBandages(3);
+                        BattleManager.instance.ShowMessage("3 Bandages Acquired!");
+                    }
+                    else if (itemName.Contains("sword"))
                     {
                         BattleManager.instance.UnlockWeapon(2);
                         BattleManager.instance.ShowMessage("Sword Acquired!");
