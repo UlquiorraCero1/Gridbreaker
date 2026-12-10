@@ -32,6 +32,8 @@ public class BattleManager : MonoBehaviour
     private int batAttackCounter = 0;
     private int[] enemyBlockHP = new int[25];
     private Color armorColor = new Color(1f, 0.55f, 0f);
+    private Color playerDefaultColor = Color.white;
+    private Color enemyDefaultColor = Color.white;
 
     private bool isLevelingUp = false;
     private int picksRemaining = 0;
@@ -53,6 +55,10 @@ public class BattleManager : MonoBehaviour
     void Awake()
     {
         instance = this;
+        if (playerBoard != null && playerBoard.childCount > 0)
+            playerDefaultColor = playerBoard.GetChild(0).GetComponent<Image>().color;
+        if (enemyBoard != null && enemyBoard.childCount > 0)
+            enemyDefaultColor = enemyBoard.GetChild(0).GetComponent<Image>().color;
     }
 
     void Start()
@@ -60,6 +66,12 @@ public class BattleManager : MonoBehaviour
         EnsureEnemyBlocks(25);
         SetupPlayerBoard();
         CreateInventoryUI();
+    }
+
+    void UnfreezePlayer()
+    {
+        PlayerMovement pm = FindFirstObjectByType<PlayerMovement>();
+        if (pm != null) pm.EndCombat();
     }
 
     public void AddBandages(int amount)
@@ -73,7 +85,7 @@ public class BattleManager : MonoBehaviour
     void SpawnBandagePickup(GameObject enemyObj)
     {
         if (enemyObj == null) return;
-        SpriteRenderer enemySr = enemyObj.GetComponent<SpriteRenderer>();
+        SpriteRenderer enemySr = enemyObj.GetComponentInChildren<SpriteRenderer>();
 
         string dropName = isBossFight ? "BossBandageDrop" : "BandageDrop";
         GameObject drop = new GameObject(dropName);
@@ -128,7 +140,7 @@ public class BattleManager : MonoBehaviour
         }
 
         if (enemyBlockHP[index] >= 2) img.color = armorColor;
-        else if (enemyBlockHP[index] == 1) img.color = Color.red;
+        else if (enemyBlockHP[index] == 1) img.color = enemyDefaultColor;
         else img.color = Color.black;
     }
 
@@ -142,7 +154,7 @@ public class BattleManager : MonoBehaviour
         }
         else
         {
-            img.color = playerBlockDamaged[index] ? Color.black : Color.red;
+            img.color = playerBlockDamaged[index] ? Color.black : playerDefaultColor;
         }
     }
 
@@ -400,6 +412,7 @@ public class BattleManager : MonoBehaviour
 
         currentEnemy = enemy;
         SaveCheckpoint(enemy);
+
         string eName = enemy.name.ToLower();
         isBatFight = eName.Contains("bat");
         isBossFight = eName.Contains("boss");
@@ -720,7 +733,23 @@ public class BattleManager : MonoBehaviour
         if (enemyDead)
         {
             GameObject defeatedEnemy = currentEnemy != null ? currentEnemy : slime;
-            if (defeatedEnemy != null) defeatedEnemy.GetComponent<Collider2D>().enabled = false;
+            if (defeatedEnemy != null)
+            {
+                Collider2D enemyCollider = defeatedEnemy.GetComponent<Collider2D>();
+                if (enemyCollider != null) enemyCollider.enabled = false;
+
+                Animator enemyAnimator = defeatedEnemy.GetComponentInChildren<Animator>();
+                if (enemyAnimator != null)
+                {
+                    foreach (AnimatorControllerParameter param in enemyAnimator.parameters)
+                    {
+                        if (param.type == AnimatorControllerParameterType.Trigger)
+                            enemyAnimator.SetTrigger(param.name);
+                        else if (param.type == AnimatorControllerParameterType.Bool)
+                            enemyAnimator.SetBool(param.name, true);
+                    }
+                }
+            }
 
             if (isBatFight || isBossFight)
             {
@@ -737,9 +766,9 @@ public class BattleManager : MonoBehaviour
                 ShowMessage("SECRET BOSS DEFEATED! YOU CONQUERED GRIDBREAKER!", 5f);
             }
 
-            StartLevelUp();
-            yield return new WaitForSeconds(2f);
+            yield return new WaitForSeconds(1.5f);
             if (defeatedEnemy != null) Destroy(defeatedEnemy);
+            StartLevelUp();
         }
         else
         {
@@ -757,17 +786,6 @@ public class BattleManager : MonoBehaviour
         }
     }
 
-    bool IsPlayerDead()
-    {
-        for (int i = 0; i < playerBoard.childCount; i++)
-        {
-            if (unlockedBlocks[i] && !playerBlockDamaged[i])
-            {
-                return false;
-            }
-        }
-        return true;
-    }
     void SaveCheckpoint(GameObject enemy)
     {
         PlayerPrefs.SetInt("SavedBandages", healsRemaining);
@@ -801,7 +819,20 @@ public class BattleManager : MonoBehaviour
 
         combatUI.SetActive(false);
         isPlayerTurn = true;
+        UnfreezePlayer();
         ShowMessage("Checkpoint Loaded! Health & Bandages Restored.", 3f);
+    }
+
+    bool IsPlayerDead()
+    {
+        for (int i = 0; i < playerBoard.childCount; i++)
+        {
+            if (unlockedBlocks[i] && !playerBlockDamaged[i])
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     void StartLevelUp()
@@ -818,6 +849,7 @@ public class BattleManager : MonoBehaviour
         {
             combatUI.SetActive(false);
             isPlayerTurn = true;
+            UnfreezePlayer();
             return;
         }
 
@@ -852,6 +884,7 @@ public class BattleManager : MonoBehaviour
                 UpdateBandageUI();
                 combatUI.SetActive(false);
                 isPlayerTurn = true;
+                UnfreezePlayer();
             }
         }
         else if (isPlayerTurn && healsRemaining > 0 && unlockedBlocks[index] && playerBlockDamaged[index])
