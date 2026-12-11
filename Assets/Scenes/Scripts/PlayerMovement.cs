@@ -21,6 +21,10 @@ public class PlayerMovement : MonoBehaviour
 
     public GameObject combatUI;
     public CanvasGroup demoEndScreen;
+    public AudioSource sfxSource;
+    public AudioClip pickupSound;
+    public AudioClip doorOpenSound;
+    public AudioClip doorLockedSound;
 
     //
     private void Awake()
@@ -74,6 +78,7 @@ public class PlayerMovement : MonoBehaviour
             if (nearbyInteractable.CompareTag("Key"))
             {
                 hasKey = true;
+                if (sfxSource != null && pickupSound != null) sfxSource.PlayOneShot(pickupSound);
                 if (BattleManager.instance != null)
                 {
                     BattleManager.instance.hasKeyInInventory = true;
@@ -87,11 +92,13 @@ public class PlayerMovement : MonoBehaviour
                 if (hasKey)
                 {
                     if (BattleManager.instance != null) BattleManager.instance.hasKeyInInventory = false;
+                    if (sfxSource != null && doorOpenSound != null) sfxSource.PlayOneShot(doorOpenSound);
                     Destroy(nearbyInteractable);
                     nearbyInteractable = null;
                 }
                 else
                 {
+                    if (sfxSource != null && doorLockedSound != null) sfxSource.PlayOneShot(doorLockedSound);
                     if (BattleManager.instance != null)
                     {
                         BattleManager.instance.ShowMessage("Locked! Maybe there's a key laying around here somewhere...");
@@ -100,6 +107,7 @@ public class PlayerMovement : MonoBehaviour
             }
             else if (nearbyInteractable.CompareTag("Weapon"))
             {
+                if (sfxSource != null && pickupSound != null) sfxSource.PlayOneShot(pickupSound);
                 if (BattleManager.instance != null)
                 {
                     if (nearbyInteractable.name.ToLower().Contains("sword"))
