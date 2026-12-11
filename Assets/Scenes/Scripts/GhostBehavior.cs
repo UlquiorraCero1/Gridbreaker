@@ -15,6 +15,7 @@ public class GhostBehavior : MonoBehaviour
 
     void Update()
     {
+        if (BattleManager.instance != null && BattleManager.instance.IsInCombat()) return;
         if (targetWaypoint == null) return;
 
         transform.position = Vector3.MoveTowards(transform.position, targetWaypoint.position, speed * Time.deltaTime);
@@ -38,7 +39,14 @@ public class GhostBehavior : MonoBehaviour
     {
         if (other.CompareTag("Player"))
         {
-            other.transform.position = respawnPoint.position;
+            if (BattleManager.instance != null && BattleManager.instance.ghostFightUnlocked)
+            {
+                BattleManager.instance.StartBattle(gameObject);
+            }
+            else
+            {
+                other.transform.position = respawnPoint.position;
+            }
         }
     }
 }
